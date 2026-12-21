@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un ramo para ti</title>
+<meta name="claude:search" content="Una tarjeta animada en 3D: una mariposa monarca naranja y negra vuela dejando una estela de brillos y con ella aparece, punto a punto, un ramo de lirio rosado, capullos de lirio, claveles lila, crisantemos y rosas blancas y flor de nube, envuelto en papel kraft. Se abre al darle play a una canción en un reproductor de YouTube; la mariposa se posa en el ramo y aparece una dedicatoria. El ramo se puede girar y acercar. Se ve pixelado, como punto de cruz o un videojuego. Regalo digital, ramo de flores virtual, tarjeta romántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Quicksand:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fde8ee;--pink:#ffd3de;--soft:#e8b6c4;--btn:#f4a3b8}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#0b0609 radial-gradient(110% 75% at 50% 38%,#2b1221 0%,#13080e 55%,#080406 100%);color:var(--ink);font:500 16px/1.55 Quicksand,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}
+h1,h2{font-family:'Dancing Script',cursive;font-weight:700;line-height:1.05;color:var(--pink);margin:0}
+h1{font-size:clamp(42px,10vw,64px)}
+h2{font-size:clamp(40px,9vw,58px)}
+button{font:600 17px/1 Quicksand,system-ui,sans-serif;min-height:48px;padding:0 28px;border-radius:999px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#intro{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px 16px;text-align:center;background:inherit;transition:opacity 1.2s}
+#intro p{margin:0 0 10px;color:var(--soft)}
+#intro.gone{opacity:0;pointer-events:none}
+#open{border:0;background:var(--btn);color:#3a1320;box-shadow:0 0 0 6px rgba(244,163,184,.15),0 10px 40px rgba(244,163,184,.35)}
+#open:disabled{opacity:.6;cursor:default}
+#note{position:fixed;left:0;right:0;bottom:0;padding:64px 16px 28px;text-align:center;background:linear-gradient(rgba(8,4,6,0),rgba(8,4,6,.8) 45%);opacity:0;transform:translateY(14px);transition:opacity 1.8s,transform 1.8s;pointer-events:none}
+#note.on{opacity:1;transform:none}
+#note p{max-width:32ch;margin:8px auto 16px;font-size:17px}
+#again{background:transparent;color:var(--pink);border:1.5px solid rgba(255,211,222,.55)}
+#note.on #again{pointer-events:auto}
+#ph{width:min(340px,86vw);aspect-ratio:16/9}
+#yt{position:fixed;z-index:3;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.45);transition:top 1s,left 1s,width 1s,height 1s}
+#yt iframe{width:100%;height:100%;border:0;display:block}
+#ytl{color:var(--soft);font-size:14px}
+#note #hint{margin:12px auto 0;font-size:14px;color:rgba(253,232,238,.72)}
+@media (min-aspect-ratio:6/5) and (min-width:700px){
+  #note{top:0;left:auto;width:42%;display:grid;align-content:center;justify-items:center;padding:24px 32px;background:linear-gradient(90deg,rgba(8,4,6,0),rgba(8,4,6,.55) 40%);transform:translateX(14px)}
+}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){#intro,#note,#yt{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Ramo de lirios, claveles y rosas en papel kraft, en 3D. Arrástralo o usa las flechas para girarlo."></canvas>
+
+<section id="note" aria-live="polite">
+  <h2>Para ti</h2>
+  <p>Un ramo que nunca se marchita, para recordarte lo mucho que te amo.</p>
+  <button id="again" type="button">Ver de nuevo</button>
+  <p id="hint">Arrastra para girarlo y pellizca para acercarte</p>
+</section>
+
+
+<section id="intro">
+  <h1>Tengo algo para ti</h1>
+  <p>Sube el volumen, dale play a la canción y luego toca «Ábrelo».</p>
+  <div id="ph" aria-hidden="true"></div>
+  <button id="open" type="button" disabled>Preparando…</button>
+  <a id="ytl" href="https://www.youtube.com/watch?v=naUqWQ-of6o" target="_blank" rel="noopener">¿No suena? Escúchala en YouTube</a>
+</section>
+
+<div id="yt"><iframe id="ytf" title="Lovesong, de Adele" src="https://www.youtube.com/embed/naUqWQ-of6o?playsinline=1&amp;rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+
+<script>
+{
+const $ = i => document.getElementById(i);
+const cv = $('c'), intro = $('intro'), openB = $('open'), note = $('note'), again = $('again'), yt = $('yt'), ytf = $('ytf'), ph = $('ph');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FOV = 38;
+
+/* ---------- utilidades ---------- */
+let seed = 20261221;
+const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const addv = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const nrm = a => { const l = len(a); return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0]; };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const cl = (x, a, b) => Math.min(Math.max(x, a), b);
+const ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const WHITE = [1, 1, 1];
+
+/* ---------- cara del ramo: las flores miran hacia adelante y un poco arriba ---------- */
+const PI = Math.PI;
+const FC = [0, 0.75, 0.3], FN = nrm([0, 0.55, 0.85]), FX = [1, 0, 0], FY = nrm(cross(FN, FX));
+const bul = (X, Y) => 0.3 * Math.max(1 - (X * X + Y * Y) / 1.4, 0);
+const face = (X, Y, h = 0) => addv(addv(addv(FC, FX, X), FY, Y), FN, bul(X, Y) + h);
+const fdir = (dx, dy, dn) => nrm(addv(addv(mul(FX, dx), FY, dy), FN, dn));
+const tFace = (X, Y) => 4.4 + 2.7 * cl((Math.hypot(X, Y) - 0.25) / 0.95, 0, 1);
+
+/* ---------- vuelo de la mariposa ---------- */
+const TL = 8.6;                       // momento en que se posa
+const A0 = [-5.4, 2.4, 1.8];
+const a0 = PI - 0.35;
+const hel = k => { const g = a0 - k * PI * 3, r = 1.05 + 0.85 * k; return [r * Math.cos(g), -2.25 + 3.15 * k, r * Math.sin(g)]; };
+const ps0 = 2.75 * PI;
+const spi = k => { const r = 0.25 + 0.95 * k, g = ps0 - k * 2.25 * PI; return face(r * Math.cos(g), r * Math.sin(g), 0.75 + 0.2 * (1 - k)); };
+let LAND = [0, 1.6, 0];
+function path(t) {
+  let p;
+  if (t < 1.2) { const k = t / 1.2; p = addv(mix(A0, hel(0), k), [0, 0.5 * Math.sin(PI * k), 0]); }
+  else if (t < 4.4) p = hel((t - 1.2) / 3.2);
+  else if (t < 7.4) { const k = (t - 4.4) / 3; p = mix(hel(1), spi(k), ss(0, 0.25, k)); }
+  else if (t < TL) { const k = (t - 7.4) / (TL - 7.4), e = 1 - (1 - k) * (1 - k); p = addv(mix(spi(1), LAND, e), [0, 0.35 * Math.sin(PI * k), 0]); }
+  else return LAND.slice();
+  p[1] += 0.07 * Math.sin(t * 12) * Math.min(1, (TL - t) * 2);
+  return p;
+}
+// el papel aparece a la altura por la que va la mariposa
+const tW = y => 1.2 + 3.2 * cl((y + 2.25) / 3.4, 0, 1) + (rnd() - 0.5) * 0.3;
+
+/* ---------- puntos del ramo ---------- */
+const G = { P: [], S: [], N: [], C: [], T: [], D: [], Z: [], R: [], W: [] };
+function put(p, n, c, t, z, w) {
+  const s = path(t), j = 0.5, k = 0.92 + rnd() * 0.16;
+  G.P.push(p[0], p[1], p[2]); G.N.push(n[0], n[1], n[2]);
+  G.C.push(Math.min(c[0] * k, 1), Math.min(c[1] * k, 1), Math.min(c[2] * k, 1));
+  G.S.push(s[0] + (rnd() - 0.5) * j, s[1] + (rnd() - 0.5) * j, s[2] + (rnd() - 0.5) * j);
+  G.T.push(t); G.D.push(0.9 + rnd() * 0.8); G.Z.push(z); G.R.push(rnd()); G.W.push(w || 0);
+}
+const ID = { s: 1, p: q => q, n: q => nrm(q) };
+function frame(c, axis, spin, s) {
+  const a = nrm(axis), h = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const b1 = nrm(cross(h, a)), b2 = cross(a, b1), cs = Math.cos(spin), sn = Math.sin(spin);
+  const r1 = addv(mul(b1, cs), b2, sn), r2 = addv(mul(b2, cs), b1, -sn);
+  const lin = q => [q[0] * r1[0] + q[1] * r2[0] + q[2] * a[0], q[0] * r1[1] + q[1] * r2[1] + q[2] * a[1], q[0] * r1[2] + q[1] * r2[2] + q[2] * a[2]];
+  return { s, a, c, p: q => addv(c, lin(q), s), n: q => nrm(lin(q)) };
+}
+// reparte puntos de forma pareja sobre una superficie f(u,v)
+function surf(f, count, X, cb, k = 1.5) {
+  const e = 1e-3;
+  const ar = (u, v) => { const p = f(u, v), c = cross(sub(f(u + e, v), p), sub(f(u, v + e), p)); return [len(c) / (e * e), p, c]; };
+  let mx = 0, sm = 0;
+  for (let i = 0; i < 300; i++) { const a = ar(rnd(), rnd())[0]; if (a > mx) mx = a; sm += a; }
+  const size = Math.sqrt(sm / 300 / count) * k * X.s;
+  for (let n = 0, g = 0; n < count && g < count * 40; g++) {
+    const u = rnd(), v = rnd(), [a, p, c] = ar(u, v);
+    if (rnd() * mx * 1.05 > a) continue;
+    n++; cb(X.p(p), X.n(c), u, v, size, p);
+  }
+}
+function tube(f, rad, count, X, cb, k = 1.6) {
+  let L = 0; for (let i = 0; i < 20; i++) L += len(sub(f((i + 1) / 20), f(i / 20)));
+  const size = Math.sqrt(2 * PI * rad * L / count) * k * X.s;
+  for (let n = 0; n < count; n++) {
+    const t = rnd(), a = rnd() * 2 * PI, p = f(t);
+    const tg = nrm(sub(f(Math.min(t + 0.01, 1)), f(Math.max(t - 0.01, 0))));
+    const h = Math.abs(tg[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], n1 = nrm(cross(tg, h)), n2 = cross(tg, n1);
+    const d = addv(mul(n1, Math.cos(a)), n2, Math.sin(a));
+    cb(X.p(addv(p, d, rad)), X.n(d), t, a, size, p);
+  }
+}
+function ell(c, A, B, C, count, X, cb, k = 1.6) {
+  const la = len(A), lb = len(B), lc = len(C);
+  const size = Math.sqrt(4 * PI * (la * lb + la * lc + lb * lc) / 3 / count) * k * X.s;
+  for (let n = 0; n < count; n++) {
+    const d = nrm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5].map(x => Math.tan(x * 3)));
+    const p = addv(addv(addv(c, A, d[0]), B, d[1]), C, d[2]);
+    const q = addv(addv(mul(A, d[0] / (la * la)), B, d[1] / (lb * lb)), C, d[2] / (lc * lc));
+    cb(X.p(p), X.n(q), size);
+  }
+}
+
+/* papel kraft: hoja alta atrás, dos hojas bajas adelante y papel café por dentro */
+const YB = -1.5, RB = 0.16;
+const rc = y => RB + 0.4 * (y - YB) + 0.08 * Math.max(y - 0.6, 0) ** 2;
+const lerpK = (K, x) => { if (x <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (x <= K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return K[K.length - 1][1]; };
+const SHEETS = [
+  { brown: 1, off: 0, col: '#7a5843', cnt: 10000 },
+  { k: [[PI / 2 + 0.7, 0.45], [PI - 0.1, 1.05], [1.5 * PI - 0.6, 1.7], [1.5 * PI + 0.4, 1.75], [2 * PI + 0.3, 1.2], [2.5 * PI - 0.75, 0.5]], off: 0.03, col: '#e9b38a', cnt: 18000 },
+  { k: [[PI / 2 - 0.35, 0.12], [PI / 2 + 0.3, 0.18], [PI - 0.25, 1.12], [PI + 0.45, 0.7]], off: 0.055, col: '#efbd94', cnt: 7000 },
+  { k: [[-0.4, 0.8], [0.25, 1.02], [PI / 2 - 0.5, 0.3], [PI / 2 + 0.25, 0.08]], off: 0.07, col: '#ecb68c', cnt: 7000 }
+];
+function topAt(th) {
+  let m = -9;
+  for (const S of SHEETS) {
+    if (S.brown) { m = Math.max(m, 0.75 - 0.55 * Math.sin(th) + 0.05 * Math.sin(7 * th)); continue; }
+    const a = S.k[0][0], b = S.k[S.k.length - 1][0];
+    for (const t of [th - 2 * PI, th, th + 2 * PI]) if (t >= a && t <= b) m = Math.max(m, lerpK(S.k, t));
+  }
+  return m;
+}
+const pierces = p => p[1] > YB && p[1] < topAt(Math.atan2(p[2], p[0])) - 0.02 && Math.hypot(p[0], p[2]) > rc(p[1]) - 0.05;
+function paper() {
+  for (const S of SHEETS) {
+    const a = S.brown ? 0 : S.k[0][0], b = S.brown ? 2 * PI : S.k[S.k.length - 1][0];
+    const h = S.brown ? (t => 0.75 - 0.55 * Math.sin(t) + 0.05 * Math.sin(7 * t)) : (t => lerpK(S.k, t));
+    const base = hex(S.col), lite = mix(base, WHITE, S.brown ? 0.12 : 0.22), dk = mul(base, 0.68), ph = rnd() * 6;
+    surf((u, v) => {
+      const th = a + (b - a) * u, y = YB + (h(th) - YB) * v, r = (rc(y) + S.off) * (1 + 0.03 * Math.abs(Math.sin(3 * th + ph)) * v);
+      return [r * Math.cos(th), y, r * Math.sin(th)];
+    }, S.cnt, ID, (p, n, u, v, z) => {
+      let c = mix(base, lite, v * 0.55);
+      if (S.brown) { if (rnd() < 0.18) c = dk; } else c = mix(c, lite, ss(0.96, 1, v) * 0.6);
+      put(p, n, c, tW(p[1]), z);
+    }, 1.75);
+  }
+  const KB = hex('#e3ab80');
+  surf((u, v) => { const th = u * 2 * PI, r = (RB + 0.03 + 0.05 * v) * (1 + 0.1 * Math.abs(Math.sin(3 * th + 1)) * v); return [r * Math.cos(th), YB - 0.28 * v, r * Math.sin(th)]; },
+    1500, ID, (p, n, u, v, z) => put(p, n, KB, tW(p[1]), z), 1.45);
+  const TWN = hex('#c49a6c');
+  for (const y0 of [YB + 0.02, YB - 0.035]) tube(t => { const th = t * 2 * PI, r = RB + 0.095; return [r * Math.cos(th), y0 + 0.01 * Math.sin(th * 2), r * Math.sin(th)]; },
+    0.016, 420, ID, (p, n, t, a, z) => put(p, n, mul(TWN, 0.8 + 0.2 * Math.cos(a * 3)), tW(p[1]), z));
+  const SG = hex('#3f6b34'), SC = hex('#b9cf8f');
+  for (let i = 0; i < 9; i++) {
+    const g = i * 0.698 + rnd() * 0.3, r = 0.03 + rnd() * 0.07, x = r * Math.cos(g), z = r * Math.sin(g);
+    tube(t => [x * (1 + t * 1.6), YB - 0.15 - 0.6 * t, z * (1 + t * 1.6)], 0.026, 110, ID, (p, n, t, a, zz) => put(p, n, t > 0.97 ? SC : SG, tW(p[1]), zz));
+  }
+}
+
+/* lirio stargazer abierto */
+function spine(L, p0, p1) {
+  const n = 64, r = [0], zz = [0], ph = []; let x = 0, y = 0;
+  for (let i = 0; i <= n; i++) {
+    const f = p0 + (p1 - p0) * Math.pow(i / n, 1.6); ph.push(f);
+    if (i < n) { x += Math.sin(f) * L / n; y += Math.cos(f) * L / n; r.push(x); zz.push(y); }
+  }
+  return { r, z: zz, ph, n };
+}
+const sp = (s, v) => { const t = cl(v, 0, 1) * s.n, i = Math.min(Math.floor(t), s.n - 1), f = t - i; return [s.r[i] + (s.r[i + 1] - s.r[i]) * f, s.z[i] + (s.z[i + 1] - s.z[i]) * f, s.ph[i] + (s.ph[i + 1] - s.ph[i]) * f]; };
+const SO = spine(1, 0.7, 1.8), SI = spine(0.94, 0.65, 1.75);
+const LD = hex('#b81d52'), LP = hex('#e8709a'), LW = hex('#fdf2f5'), LG = hex('#d6e39a'), LS = hex('#7d1030');
+function lilyCol(uu, v) {
+  const t = Math.abs(uu);
+  let c = mix(LD, LP, ss(0, 0.5, t));
+  c = mix(c, LW, ss(0.5, 0.95, t));
+  c = mix(c, LW, ss(0.8, 1, v) * 0.7);
+  if (t < 0.12 && v < 0.5) c = mix(c, LG, (1 - v / 0.5) * 0.85);
+  c = mix(c, LG, 1 - ss(0.03, 0.16, v));
+  if (v > 0.16 && v < 0.62 && t < 0.6 && rnd() < 0.06) c = LS;
+  return c;
+}
+function lily(fr, tF, m) {
+  const rot = rnd() * 2 * PI;
+  for (let j = 0; j < 6; j++) {
+    const o = j % 2 === 0, th = rot + j * PI / 3, c = Math.cos(th), s = Math.sin(th), W = o ? 0.3 : 0.25, S = o ? SO : SI;
+    surf((u, v) => {
+      const uu = u * 2 - 1, q = sp(S, v), w = W * Math.pow(Math.sin(PI * cl(v, 0, 1)), 0.7) * (1 - 0.12 * v), x = uu * w;
+      const cup = 0.09 * uu * uu + 0.012 * Math.sin(v * 26) * uu ** 4, R = 0.05 + q[0] - cup * Math.cos(q[2]), Z = q[1] + cup * Math.sin(q[2]);
+      return [c * R - s * x, s * R + c * x, Z];
+    }, Math.round((o ? 640 : 560) * m), fr, (p, n, u, v, z, l) => put(p, n, lilyCol(u * 2 - 1, v), tF + 0.55 * cl(Math.hypot(l[0], l[1]) / 0.85, 0, 1) + rnd() * 0.12, z, rnd() < 0.05 ? 1 : 0), 1.5);
+  }
+  const FIL = hex('#d4e2b0'), AN1 = hex('#b8571f'), AN2 = hex('#7d3514');
+  for (let k = 0; k < 6; k++) {
+    const th = rot + k * PI / 3 + PI / 6, c = Math.cos(th), s = Math.sin(th);
+    const fil = t => { const r = 0.04 + 0.4 * t; return [c * r, s * r, 0.06 + 0.42 * t - 0.12 * t * t]; };
+    tube(fil, 0.012, 70, fr, (p, n, t, a, z) => put(p, n, FIL, tF + 0.25 + 0.3 * t + rnd() * 0.1, z));
+    ell(fil(1), [-s * 0.075, c * 0.075, 0], [c * 0.022, s * 0.022, 0], [0, 0, 0.022], 60, fr, (p, n, z) => put(p, n, rnd() < 0.3 ? AN2 : AN1, tF + 0.6 + rnd() * 0.1, z));
+  }
+  const pis = t => [0.05 * t * t, 0.03 * t, 0.05 + 0.5 * t];
+  tube(pis, 0.014, 90, fr, (p, n, t, a, z) => put(p, n, hex('#c3d98f'), tF + 0.3 + 0.3 * t, z));
+  ell(pis(1), [0.035, 0, 0], [0, 0.035, 0], [0, 0, 0.025], 40, fr, (p, n, z) => put(p, n, hex('#9fbf5a'), tF + 0.6, z));
+}
+
+/* capullo de lirio: alargado, con tres costillas, verde claro y la punta rosada o crema */
+function bud(fr, tF, pink) {
+  const G1 = hex('#9dbd5c'), G2 = hex('#dbe7ae'), TIP = pink ? hex('#efc6cc') : hex('#e9efbd');
+  surf((u, v) => {
+    const th = u * 2 * PI, vv = cl(v, 0, 1), r = 0.17 * Math.pow(Math.sin(PI * vv), 0.75) * (1 - 0.4 * vv) * (1 + 0.1 * Math.cos(3 * th));
+    return [r * Math.cos(th) + 0.06 * vv * vv, r * Math.sin(th), vv];
+  }, 700, fr, (p, n, u, v, z) => {
+    const ridge = 0.5 + 0.5 * Math.cos(3 * u * 2 * PI);
+    let c = mix(G1, G2, ss(0, 0.5, v)); c = mix(c, TIP, ss(0.55, 1, v)); c = mix(mul(c, 0.8), c, ridge);
+    if (!pierces(p)) put(p, n, c, tF + 0.4 * v, z);
+  }, 1.5);
+  tube(t => [0, 0, -0.3 + 0.3 * t], 0.04, 60, fr, (p, n, t, a, z) => put(p, n, G1, tF, z));
+}
+
+/* clavel: pompón de pétalos rizados con el borde dentado */
+const carnBump = (th, ph) => Math.abs(Math.sin(9 * th + 5 * ph + 2 * Math.sin(3 * th))) * Math.abs(Math.sin(8 * ph + 2 * th));
+function carn(fr, tF, base) {
+  const dk = mul(base, 0.78), lt = mix(base, WHITE, 0.5);
+  surf((u, v) => {
+    const th = u * 2 * PI, ph = cl(v, 0, 1) * 1.5, bump = carnBump(th, ph);
+    let r = 0.5 * (0.78 + 0.22 * bump) * (1 - 0.1 * ph);
+    if (ph > 1.25) r *= 1 + 0.08 * Math.abs(Math.sin(31 * th));
+    return [r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), 0.55 * r * Math.cos(ph)];
+  }, 1500, fr, (p, n, u, v, z) => put(p, n, mix(dk, lt, Math.pow(carnBump(u * 2 * PI, v * 1.5), 0.7)), tF + 0.5 * v + rnd() * 0.1, z, rnd() < 0.02 ? 1 : 0), 1.5);
+}
+
+/* crisantemo blanco: varias capas de pétalos finos y centro verde */
+function mum(fr, tF) {
+  const W0 = hex('#f8f7f1'), WG = hex('#dfe8c6');
+  [[24, 0.5, 0.12], [20, 0.43, 0.42], [15, 0.33, 0.75], [10, 0.22, 1.05]].forEach(([cn, ln, e0], li) => {
+    for (let i = 0; i < cn; i++) {
+      const th = i / cn * 2 * PI + li * 0.21 + rnd() * 0.06, ct = Math.cos(th), st = Math.sin(th);
+      surf((u, v) => {
+        const uu = u * 2 - 1, vv = cl(v, 0, 1), el = e0 + 0.35 * vv, w = 0.045 * Math.pow(Math.sin(PI * (0.12 + 0.88 * vv)), 0.6);
+        const R = 0.06 + ln * vv * Math.cos(el), Z = 0.03 + ln * vv * Math.sin(el) + 0.012 * uu * uu;
+        return [ct * R - st * uu * w, st * R + ct * uu * w, Z];
+      }, Math.round(ln * 44), fr, (p, n, u, v, z) => put(p, n, mix(WG, W0, ss(0, 0.3, v)), tF + 0.45 * v + li * 0.05, z, rnd() < 0.03 ? 1 : 0), 1.6);
+    }
+  });
+  const C1 = hex('#8fa64a'), C2 = hex('#c2cf73');
+  ell([0, 0, 0.07], [0.09, 0, 0], [0, 0.09, 0], [0, 0, 0.045], 140, fr, (p, n, z) => put(p, n, rnd() < 0.4 ? C1 : C2, tF, z));
+}
+
+/* rosa blanca: pétalos en espiral */
+function rose(fr, tF, base) {
+  const rot = rnd() * 2 * PI, NP = 17, lite = mix(base, WHITE, 0.6);
+  let tot = 0; for (let k = 0; k < NP; k++) tot += 0.35 + k / (NP - 1);
+  for (let k = 0; k < NP; k++) {
+    const f = k / (NP - 1), a = rot + k * 2.39996, span = 1.5 + 1.15 * f, r0 = 0.03 + 0.3 * f, h = 0.4 + 0.32 * f, p0 = 0.06 + 1.05 * Math.pow(f, 1.4), z0 = -0.14 * f;
+    surf((u, v) => {
+      const vv = v * (0.8 + 0.2 * Math.sqrt(Math.max(Math.sin(PI * u), 0))), th = a + (u - 0.5) * span * (0.5 + 0.5 * Math.sqrt(Math.max(vv, 0)));
+      const ph = p0 + 0.8 * f * vv * vv, rho = r0 + h * vv * Math.sin(ph);
+      return [rho * Math.cos(th), rho * Math.sin(th), z0 + h * vv * Math.cos(ph)];
+    }, Math.round(2000 * (0.35 + f) / tot), fr, (p, n, u, v, z) => {
+      let c = mul(base, (0.68 + 0.32 * v) * (0.85 + 0.15 * f));
+      c = mix(c, lite, ss(0.8, 1, v) * 0.6);
+      put(p, n, c, tF + 0.6 * f + rnd() * 0.12, z, rnd() < 0.02 ? 1 : 0);
+    }, 1.5);
+  }
+}
+
+/* flor de nube (gypsophila): nubes de florecitas blancas */
+const gyp = (X, Y, R) => gypAt(face(X, Y, -0.05), FN, R, tFace(X, Y));
+function gypAt(base, N, R, tC) {
+  const W1 = hex('#fbfbf6'), ST = hex('#93a87a'), hh = Math.abs(N[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], E1 = nrm(cross(hh, N)), E2 = cross(N, E1);
+  const nf = Math.round(R * 170);
+  for (let i = 0; i < nf; i++) {
+    const a = rnd() * 2 * PI, rr = Math.sqrt(rnd()) * R, up = Math.sqrt(Math.max(1 - (rr / R) ** 2, 0)) * R * 0.55 + 0.04 + rnd() * 0.03;
+    const c = addv(addv(addv(base, E1, rr * Math.cos(a)), E2, rr * Math.sin(a)), N, up + 0.08);
+    const r = 0.018 + rnd() * 0.01, t = tC + rnd() * 0.6;
+    ell(c, [r, 0, 0], [0, r, 0], [0, 0, r], 9, ID, (p, n, z) => put(p, n, mul(W1, 0.9 + 0.1 * rnd()), t, z), 1.5);
+    for (let j = 1; j <= 3; j++) put(mix(c, base, j / 4 * 0.6), N, ST, t, 0.012);
+  }
+}
+
+/* hojas largas y puntiagudas */
+const blade = (X, Y, d, L, W, tL) => bladeW(face(X, Y, -0.12), fdir(d[0], d[1], d[2]), L, W, tL);
+function bladeW(b, dir, L, W, tL) {
+  const sd = nrm(cross(dir, Math.abs(dir[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]));
+  let up = cross(sd, dir); if (up[1] < 0) up = mul(up, -1);
+  const C1 = hex('#1f4a26'), C2 = hex('#3f7d3a'), MID = hex('#7fa860');
+  surf((u, v) => {
+    const uu = u * 2 - 1, vv = cl(v, 0, 1), w = W * Math.pow(Math.sin(PI * Math.min(0.08 + vv, 1)), 0.7) * (1 - 0.3 * vv);
+    const x = vv * L, y = uu * w, z = -0.12 * vv * vv * L + 0.3 * Math.abs(uu) * w;
+    return addv(addv(addv(b, dir, x), sd, y), up, z);
+  }, Math.max(120, Math.round(1400 * L * W)), ID, (p, n, u, v, z) => { if (!pierces(p)) put(p, n, Math.abs(u * 2 - 1) < 0.08 ? MID : mix(C1, C2, 0.25 + 0.5 * v), tL + 0.4 * v, z); }, 1.5);
+}
+
+/* cómo está armado el ramo (posiciones tomadas de la foto) */
+const FLOW = [
+  { ty: 'lily', X: -0.14, Y: -0.14, s: 0.68, h: 0.1, d: [-0.1, 0.05, 1] },
+  { ty: 'lily', X: 0.7, Y: 0.02, s: 0.46, d: [0.9, 0.1, 1] },
+  { ty: 'bud', X: -0.62, Y: 0.78, s: 0.55, d: [-0.35, 1, 0.35], pk: 1 },
+  { ty: 'bud', X: 0.68, Y: 0.68, s: 0.5, d: [0.6, 1, 0.35] },
+  { ty: 'bud', X: -0.92, Y: 0.26, s: 0.48, d: [-1, 0.45, 0.35] },
+  { ty: 'bud', X: 0.46, Y: 0.34, s: 0.42, d: [0.9, 0.6, 0.5], pk: 1 },
+  { ty: 'carn', X: -0.14, Y: 0.74, s: 0.44, c: '#e79cc9' },
+  { ty: 'carn', X: 0.17, Y: 0.6, s: 0.42, c: '#eeaad2' },
+  { ty: 'carn', X: -0.42, Y: 0.58, s: 0.4, c: '#e08fc4' },
+  { ty: 'carn', X: 0.26, Y: 0.2, s: 0.4, c: '#ea9fcb' },
+  { ty: 'carn', X: 0.84, Y: 0.42, s: 0.4, c: '#f0b2d6' },
+  { ty: 'carn', X: 0.92, Y: 0.08, s: 0.38, c: '#e597c8' },
+  { ty: 'carn', X: 0.72, Y: -0.26, s: 0.4, c: '#eca6cf' },
+  { ty: 'carn', X: 0.18, Y: -0.8, s: 0.36, c: '#c4508f' },
+  { ty: 'mum', X: -0.05, Y: 0.5, s: 0.4, h: 0.06 },
+  { ty: 'mum', X: 0.3, Y: -0.44, s: 0.42, h: 0.06 },
+  { ty: 'mum', X: 0.52, Y: -0.72, s: 0.4, h: 0.04 },
+  { ty: 'mum', X: 0.66, Y: -0.5, s: 0.34, h: 0.02 },
+  { ty: 'rose', X: -0.84, Y: 0.64, s: 0.28 },
+  { ty: 'rose', X: 0.02, Y: 0.96, s: 0.27, land: 1 },
+  { ty: 'rose', X: 0.4, Y: 0.78, s: 0.25 }
+];
+const GYP = [[-1.12, 0.3, 0.22], [-0.78, 0.02, 0.3], [-0.66, -0.4, 0.3], [-0.44, -0.8, 0.28], [-0.14, -0.8, 0.26], [-0.2, -1.02, 0.22], [0.04, -0.62, 0.22], [-0.95, -0.42, 0.24], [-0.4, -0.45, 0.25]];
+const LEAVES = [[-0.5, 0.3, [-0.05, 1, -0.15], 1.15, 0.11], [0.1, 0.72, [0.7, 0.55, -0.1], 0.75, 0.035], [0.85, 0.05, [0.6, 0.3, 1], 0.5, 0.05], [-0.9, -0.1, [-0.5, 0.2, 1], 0.5, 0.08], [-0.55, 0.3, [-0.5, -0.15, 0.7], 0.45, 0.12], [0.55, 0.2, [0.9, 0.3, 0.7], 0.6, 0.03], [0.3, 0.9, [0.2, 1, -0.3], 0.5, 0.1], [-0.2, 0.9, [-0.3, 1, -0.35], 0.6, 0.08]];
+let LANDA = [0, 1, 0];
+function build() {
+  for (const f of FLOW) {
+    const ax = fdir(...(f.d || [0.5 * f.X, 0.5 * f.Y, 1]));
+    const c = face(f.X, f.Y, f.ty === 'bud' ? -0.1 : (f.h || 0));
+    f.fr = frame(c, ax, rnd() * 2 * PI, f.s);
+    f.t = tFace(f.X, f.Y);
+    if (f.land) { LAND = addv(c, ax, 0.12); LANDA = ax; }
+  }
+  paper();
+  const FG = ['#14230f', '#1c3118', '#2a1d1a', '#22341b'].map(hex);
+  surf((u, v) => { const a = u * 2 * PI, r = Math.sqrt(cl(v, 0, 1)); return face(1.1 * r * Math.cos(a), 1.05 * r * Math.sin(a), -0.22); },
+    8000, ID, (p, n, u, v, z) => { if (!pierces(p)) put(p, n, FG[Math.floor(rnd() * 4)], 4.0 + rnd() * 2.2, z); }, 1.8);
+  for (const [X, Y, d, L, W] of LEAVES) blade(X, Y, d, L, W, tFace(X, Y) - 0.2);
+  const WR = hex('#f1ece1');
+  for (const f of FLOW) {
+    if (f.ty === 'lily') lily(f.fr, f.t, (f.s / 0.56) ** 2);
+    else if (f.ty === 'bud') bud(f.fr, f.t, f.pk);
+    else if (f.ty === 'carn') carn(f.fr, f.t, hex(f.c));
+    else if (f.ty === 'mum') mum(f.fr, f.t);
+    else rose(f.fr, f.t, WR);
+  }
+  for (const [X, Y, R] of GYP) gyp(X, Y, R);
+  backFill(FG, WR);
+}
+const BC = [0, 1.0, -0.5], BR = [1.0, 0.42, 0.65];
+const capY = (x, z) => BC[1] + BR[1] * Math.sqrt(Math.max(0, 1 - (x / BR[0]) ** 2 - ((z - BC[2]) / BR[2]) ** 2));
+const capN = (x, z) => nrm([x / BR[0] ** 2, (capY(x, z) - BC[1]) / BR[1] ** 2, (z - BC[2]) / BR[2] ** 2]);
+const capP = (x, z, h = 0) => addv([x, capY(x, z), z], capN(x, z), h);
+const behind = p => { const q = sub(p, FC); return q[0] * FN[0] + q[1] * FN[1] + q[2] * FN[2] < -0.04; };
+function backFill(FG, WR) {
+  surf((u, v) => { const a = u * 2 * PI, r = 0.98 * Math.sqrt(cl(v, 0, 1)); return capP(BR[0] * r * Math.cos(a), BC[2] + BR[2] * r * Math.sin(a), -0.06); },
+    7000, ID, (p, n, u, v, z) => { if (behind(p) && !pierces(p)) put(p, n, FG[Math.floor(rnd() * 4)], 4.2 + rnd() * 2.2, z); }, 1.8);
+  const tb = () => 5.2 + rnd() * 1.6;
+  const ax = (x, z) => nrm(addv(capN(x, z), [0, 0.5, -0.15]));
+  const fr = (x, z, s, h = 0.02) => frame(capP(x, z, h), ax(x, z), rnd() * 2 * PI, s);
+  [[-0.5, -0.65, '#e39ccb', 0.4], [0.45, -0.75, '#eaa6d0', 0.4], [-0.05, -0.95, '#de97c6', 0.38], [0.75, -0.35, '#e597c8', 0.36]].forEach(([x, z, c, s]) => carn(fr(x, z, s), tb(), hex(c)));
+  rose(fr(0.15, -0.55, 0.27), tb(), WR);
+  rose(fr(-0.75, -0.35, 0.25), tb(), WR);
+  mum(fr(-0.3, -0.35, 0.36, 0.04), tb());
+  bud(frame(capP(0.25, -1.0, -0.08), nrm([0.2, 1, -0.6]), rnd() * 2 * PI, 0.45), tb(), 0);
+  bud(frame(capP(-0.85, -0.75, -0.08), nrm([-0.6, 1, -0.4]), rnd() * 2 * PI, 0.42), tb(), 1);
+  [[-0.2, -0.75, 0.22], [0.55, -0.45, 0.2], [-0.65, -0.95, 0.2]].forEach(([x, z, R]) => gypAt(capP(x, z, -0.04), capN(x, z), R, tb()));
+  [[-0.35, -0.9, [-0.2, 1, -0.5], 0.75, 0.09], [0.4, -0.95, [0.3, 1, -0.4], 0.7, 0.07], [0.85, -0.55, [0.6, 1, -0.3], 0.6, 0.06], [-0.85, -0.4, [-0.6, 1, -0.2], 0.6, 0.08]]
+    .forEach(([x, z, dd, L, W]) => bladeW(capP(x, z, -0.08), nrm(dd), L, W, tb()));
+}
+
+/* mariposa monarca: naranja con venas negras, borde negro con puntos blancos */
+const BS = 0.36, BF = { P: [], C: [], Z: [] };
+const BK = hex('#17110d'), OR = hex('#ea7414'), OL = hex('#f9a33c'), WD = hex('#fff4e2');
+const APEX = [[0.62, 0.45, OL], [0.7, 0.22, OL], [0.64, 0.02, WD], [0.8, 0.38, WD], [0.84, 0.12, WD], [0.58, 0.64, WD]];
+function wing(cx, cz, a, b, rot, fore, cnt) {
+  const ca = Math.cos(rot), sa = Math.sin(rot), sz = Math.sqrt(PI * a * b / cnt) * 1.5 * BS;
+  const VE = fore ? [-0.02, 0.2, 0.4, 0.6, 0.8] : [-1.3, -1.0, -0.72, -0.46, -0.22, 0.02];
+  const ce = fore ? [0.3, 0.1, 0.24, 0.09] : [0.25, -0.12, 0.2, 0.12];
+  for (let n = 0; n < cnt;) {
+    const x = rnd() * 2 - 1, z = rnd() * 2 - 1, q = x * x + z * z;
+    if (q > 1) continue;
+    const lx = cx + x * a * ca - z * b * sa, lz = cz + x * a * sa + z * b * ca;
+    if (lx < 0.03) continue;
+    n++;
+    const rq = Math.sqrt(q), g = Math.atan2(lz, lx), d = Math.hypot(lx, lz);
+    let c = mix(OL, OR, ss(0.15, 0.75, rq));
+    if (rq > 0.8) {
+      c = BK;
+      const s = Math.atan2(z, x) / (2 * PI) * (fore ? 16 : 18), f1 = Math.abs(s - Math.round(s)), f2 = Math.abs(s + 0.5 - Math.round(s + 0.5));
+      if ((Math.abs(rq - 0.87) < 0.03 && f1 < 0.2) || (Math.abs(rq - 0.95) < 0.022 && f2 < 0.16)) c = WD;
+    } else if (fore && x > 0.5) {
+      c = BK;
+      for (const [sx, sz2, col] of APEX) if (Math.hypot(x - sx, z - sz2) < 0.07) c = col;
+    } else if (d > 0.16 && VE.some(v => Math.abs(g - v) * d < 0.014)) c = BK;
+    else if (Math.abs(Math.hypot((lx - ce[0]) / ce[2], (lz - ce[1]) / ce[3]) - 1) < 0.12) c = BK;
+    for (const sd of [1, -1]) { BF.P.push(sd * lx * BS, 0, lz * BS); BF.C.push(c[0], c[1], c[2]); BF.Z.push(sz); }
+  }
+}
+function butterfly() {
+  wing(0.5, 0.22, 0.62, 0.3, 0.35, true, 1100);
+  wing(0.33, -0.25, 0.4, 0.34, -0.5, false, 850);
+  const blob = (c, r, cnt) => { for (let i = 0; i < cnt; i++) { const d = nrm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5].map(x => Math.tan(x * 3))); BF.P.push((c[0] + d[0] * r[0]) * BS, (c[1] + d[1] * r[1]) * BS, (c[2] + d[2] * r[2]) * BS); const col = rnd() < 0.12 ? WD : BK; BF.C.push(col[0], col[1], col[2]); BF.Z.push(0.035 * BS); } };
+  blob([0, 0, -0.05], [0.05, 0.05, 0.38], 260);
+  blob([0, 0, 0.36], [0.065, 0.065, 0.065], 70);
+  for (const sd of [1, -1]) {
+    for (let i = 0; i < 40; i++) { const t = i / 39; BF.P.push(sd * (0.02 + 0.18 * t) * BS, (0.02 + 0.1 * t) * BS, (0.4 + 0.38 * t) * BS); BF.C.push(BK[0], BK[1], BK[2]); BF.Z.push(0.022 * BS); }
+    blob([sd * 0.2, 0.12, 0.79], [0.025, 0.025, 0.025], 12);
+  }
+}
+
+/* ---------- escena: WebGL propio, sin librerías externas ---------- */
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const persp = (fov, asp, n, f, off) => { const t = 1 / Math.tan(fov / 2), r = 1 / (n - f); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, off, 0, (n + f) * r, -1, 0, 0, 2 * n * f * r, 0]); };
+const lookAt = (e, c, u) => { const z = nrm(sub(e, c)), x = nrm(cross(u, z)), y = cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]); };
+const mmul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
+
+function start() {
+  build();
+  butterfly();
+  const AMB = RM ? 0 : 1;   // con "reducir movimiento" solo se apagan los movimientos de fondo
+
+  const gl = cv.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true }) || cv.getContext('experimental-webgl');
+  if (!gl) throw new Error('sin WebGL');
+  function prog(vs, fs) {
+    const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+    const p = gl.createProgram();
+    gl.attachShader(p, mk(gl.VERTEX_SHADER, 'precision highp float;' + vs));
+    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, 'precision mediump float;' + fs));
+    gl.bindAttribLocation(p, 0, 'position');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    return { p, u };
+  }
+  function mesh(pr, attrs, count) {
+    const list = {};
+    for (const k in attrs) {
+      const [arr, size, dyn] = attrs[k], b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+      list[k] = { loc: gl.getAttribLocation(pr.p, k), b, size, arr };
+    }
+    return { pr, list, count };
+  }
+  const set = (m, name, kind, v) => { const l = m.pr.u[name]; if (l) kind === 'm' ? gl.uniformMatrix4fv(l, false, v) : gl.uniform1f(l, v); };
+  function draw(m) {
+    gl.useProgram(m.pr.p);
+    const on = [];
+    for (const k in m.list) { const a = m.list[k]; if (a.loc < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, a.b); gl.enableVertexAttribArray(a.loc); gl.vertexAttribPointer(a.loc, a.size, gl.FLOAT, false, 0, 0); on.push(a.loc); }
+    gl.drawArrays(gl.POINTS, 0, m.count);
+    for (const l of on) gl.disableVertexAttribArray(l);
+  }
+  const F32 = a => new Float32Array(a);
+  const HIDE = 'gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;';
+  const ROUND = 'varying vec3 vC;void main(){if(length(gl_PointCoord-.5)>.5)discard;gl_FragColor=vec4(vC,1.);}';
+  const SOFT = 'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);gl_FragColor=vec4(vC,a*a*vA);}';
+
+  // ramo
+  const NP = G.T.length, GM = new Float32Array(NP * 4);
+  for (let i = 0; i < NP; i++) { GM[i * 4] = G.T[i]; GM[i * 4 + 1] = G.D[i]; GM[i * 4 + 2] = G.Z[i]; GM[i * 4 + 3] = G.R[i]; }
+  const bq = mesh(prog(`attribute vec3 position,aS,aN,aC;attribute vec4 aM;attribute float aW;
+    uniform mat4 uV,uP;uniform float uTime,uClock,uScale,uMotion;varying vec3 vC;
+    void main(){
+      float aT=aM.x,aD=aM.y,aZ=aM.z,aR=aM.w;
+      if(uTime<aT){${HIDE}vC=vec3(0.);return;}
+      float p=clamp((uTime-aT)/aD,0.,1.),e=1.-pow(1.-p,3.);
+      vec3 sw=vec3(sin(aR*91.7),cos(aR*57.3),sin(aR*23.1+1.));
+      vec3 pos=mix(aS,position,e)+sw*sin(3.14159*e)*0.4;
+      float h=max(position.y+1.6,0.);
+      pos.x+=uMotion*0.010*h*sin(uClock*0.9+position.y*1.7);
+      pos.z+=uMotion*0.008*h*cos(uClock*0.7+position.y*1.3);
+      vec4 mv=uV*vec4(pos,1.);
+      gl_Position=uP*mv;
+      vec3 V=normalize(-mv.xyz),n=normalize((uV*vec4(aN,0.)).xyz);
+      if(dot(n,V)<0.)n=-n;
+      vec3 L=normalize(vec3(-0.4,0.75,0.55));
+      float dif=max(dot(n,L),0.),rim=pow(1.-max(dot(n,V),0.),3.);
+      vec3 c=aC*(0.5+0.62*dif)+aC*rim*0.25+pow(max(dot(n,normalize(L+V)),0.),30.)*0.1;
+      float tw=aW*uMotion*pow(max(sin(uClock*1.7+aR*120.),0.),24.);
+      c=mix(c,vec3(1.),tw*0.9);
+      vC=mix(min(aC*1.5+vec3(0.18,0.15,0.1),vec3(1.)),c,smoothstep(0.3,0.9,p));
+      gl_PointSize=aZ*uScale/-mv.z*(mix(0.35,1.,e)+tw*0.8);
+    }`, ROUND), { position: [F32(G.P), 3], aS: [F32(G.S), 3], aN: [F32(G.N), 3], aC: [F32(G.C), 3], aM: [GM, 4], aW: [F32(G.W), 1] }, NP);
+
+  // mariposa
+  const bf = mesh(prog(`attribute vec3 position,aC;attribute float aZ;uniform mat4 uMV,uP;uniform float uF,uScale;varying vec3 vC;
+    void main(){
+      vec3 p=position;float ax=abs(p.x);
+      p=vec3(p.x*cos(uF),ax*sin(uF)+p.y,p.z);
+      vec4 mv=uMV*vec4(p,1.);
+      gl_Position=uP*mv;
+      gl_PointSize=aZ*uScale/-mv.z;
+      vC=aC*(ax>0.012?0.85+0.25*cos(uF):1.);
+    }`, ROUND), { position: [F32(BF.P), 3], aC: [F32(BF.C), 3], aZ: [F32(BF.Z), 1] }, BF.Z.length);
+
+  // estela de brillos
+  const M = 3200, tP = new Float32Array(M * 3), tV = new Float32Array(M * 3), tB = new Float32Array(M).fill(-100), tK = new Float32Array(M).map(() => rnd());
+  const trail = mesh(prog(`attribute vec3 position,aV;attribute float aB,aK;uniform mat4 uV,uP;uniform float uTime,uScale;varying vec3 vC;varying float vA;
+    void main(){
+      float age=uTime-aB,life=1.3+aK*0.9;
+      if(age<0.||age>life){${HIDE}vA=0.;vC=vec3(0.);return;}
+      float k=age/life;
+      vec4 mv=uV*vec4(position+aV*age+vec3(0.,-0.18,0.)*age*age,1.);
+      gl_Position=uP*mv;
+      float tw=0.6+0.4*sin(uTime*18.+aK*40.);
+      gl_PointSize=(0.035+0.04*aK)*(1.-k*0.6)*tw*uScale/-mv.z;
+      vA=pow(1.-k,1.4);
+      vC=aK<0.5?vec3(1.,0.88,0.62):aK<0.8?vec3(1.,0.68,0.4):vec3(1.);
+    }`, SOFT), { position: [tP, 3, 1], aV: [tV, 3, 1], aB: [tB, 1, 1], aK: [tK, 1] }, M);
+  let dirty = false;
+  const upload = () => { for (const k of ['position', 'aV', 'aB']) { const a = trail.list[k]; gl.bindBuffer(gl.ARRAY_BUFFER, a.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.arr); } dirty = false; };
+
+  // polvo de luz en el fondo
+  const DN = 600, dP = new Float32Array(DN * 3).map((_, i) => (rnd() - 0.5) * (i % 3 === 1 ? 9 : 13)), dK = new Float32Array(DN).map(() => rnd());
+  const dust = mesh(prog(`attribute vec3 position;attribute float aK;uniform mat4 uV,uP;uniform float uClock,uScale,uMotion;varying vec3 vC;varying float vA;
+    void main(){
+      vec3 p=position;float t=uClock*uMotion;
+      p.y=-4.5+mod(p.y+4.5+t*0.05*(0.4+aK),9.);
+      p.x+=0.3*sin(t*0.2+aK*20.);
+      vec4 mv=uV*vec4(p,1.);
+      gl_Position=uP*mv;
+      gl_PointSize=(0.03+0.03*aK)*uScale/-mv.z;
+      vA=0.35*(0.55+0.45*sin(t*1.3+aK*30.));
+      vC=vec3(1.,0.82,0.9);
+    }`, SOFT), { position: [dP, 3], aK: [dK, 1] }, DN);
+
+  // cámara: alejada al principio, se acerca a las flores y vuelve; se mece frente al ramo
+  const KF = [[0, 1.1, -0.5, 12], [8.6, 1.0, -0.45, 14], [11.6, 0.55, 0.65, 26], [15, 1.0, -0.5, 16]];
+  const kf = t => {
+    if (t <= KF[0][0]) return KF[0];
+    for (let i = 1; i < KF.length; i++) if (t < KF[i][0]) { const a = KF[i - 1], b = KF[i], k = ss(0, 1, (t - a[0]) / (b[0] - a[0])); return a.map((v, j) => v + (b[j] - v) * k); }
+    return KF[KF.length - 1];
+  };
+  // estilo punto de cruz: el ramo se dibuja en una imagen 4 veces más fina que la cuadrícula,
+  // cada cuadrito toma el color promedio de su zona (por eso se entiende la forma)
+  // y después se agranda con cada cuadrito bordado
+  const post = prog(`attribute vec2 position;varying vec2 vU;void main(){vU=position*0.5+0.5;gl_Position=vec4(position,0.,1.);}`,
+    `uniform sampler2D uT;uniform vec2 uR;uniform float uK;varying vec2 vU;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    void main(){
+      vec2 g=vU*uR,cell=floor(g),f=fract(g);
+      vec4 c=(texture2D(uT,(cell+vec2(.25,.25))/uR)+texture2D(uT,(cell+vec2(.75,.25))/uR)
+             +texture2D(uT,(cell+vec2(.25,.75))/uR)+texture2D(uT,(cell+vec2(.75,.75))/uR))*0.25;
+      if(c.a<0.02){gl_FragColor=vec4(0.);return;}
+      vec3 col=min(c.rgb/c.a,vec3(1.));
+      float a=clamp((c.a-0.05)*2.6,0.,1.);
+      float d1=abs(f.x-f.y),d2=abs(f.x+f.y-1.);
+      float th=max(0.,1.-min(d1,d2)*3.);
+      float edge=max(abs(f.x-.5),abs(f.y-.5))*2.;
+      float s=1.+uK*(0.16*th-0.07-0.2*smoothstep(0.72,1.,edge))+0.05*(hash(cell)-0.5);
+      gl_FragColor=vec4(min(col*s,vec3(1.))*a,a);
+    }`);
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const tex = gl.createTexture(), fbo = gl.createFramebuffer(), rb = gl.createRenderbuffer();
+  let asp = 1, off = 0, uScale = 1, lw = 1, lh = 1, hw = 1, hh = 1, uK = 1, useFbo = true;
+  const MAXS = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), 4096);
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3), w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    asp = w / h; off = asp > 1.2 && w >= 700 ? 0.4 : 0;
+    const cell = cl(Math.min(w, h) / 180, 2, 4.5);
+    lw = Math.max(1, Math.round(w / cell)); lh = Math.max(1, Math.round(h / cell));
+    let k = 4; while (k > 1 && Math.max(lw, lh) * k > MAXS) k--;
+    hw = lw * k; hh = lh * k;
+    uK = ss(3, 7, cv.width / lw);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, hw, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, hw, hh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    useFbo = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    uScale = (useFbo ? hh : cv.height) / (2 * Math.tan(FOV * PI / 360));
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  // control con el dedo, el ratón y el teclado
+  const PMIN = -0.3, PMAX = 0.45, ZMIN = 0.55, ZMAX = 1.6;
+  let sw = 0, yaw = 0, pitch = 0, zoom = 1, userT = -1e9, pinch = 0;
+  const ptrs = new Map();
+  const touched = () => { userT = performance.now(); };
+  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0; touched(); });
+  cv.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) { yaw -= dx * 0.008; pitch = cl(pitch + dy * 0.004, PMIN, PMAX); }
+    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoom = cl(zoom * pinch / d, ZMIN, ZMAX); pinch = d; }
+    touched();
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = cl(zoom * Math.exp(e.deltaY * 0.001), ZMIN, ZMAX); touched(); }, { passive: false });
+  cv.addEventListener('keydown', e => {
+    const m = { ArrowLeft: () => yaw += 0.15, ArrowRight: () => yaw -= 0.15, ArrowUp: () => pitch = cl(pitch + 0.1, PMIN, PMAX), ArrowDown: () => pitch = cl(pitch - 0.1, PMIN, PMAX), '+': () => zoom = cl(zoom * 0.9, ZMIN, ZMAX), '=': () => zoom = cl(zoom * 0.9, ZMIN, ZMAX), '-': () => zoom = cl(zoom * 1.1, ZMIN, ZMAX) }[e.key];
+    if (m) { e.preventDefault(); m(); touched(); }
+  });
+
+  // brillos que suelta la mariposa
+  let ti = 0, acc = 0;
+  function spawn(p, n, spr, el) {
+    for (let i = 0; i < n; i++) {
+      const j = ti; ti = (ti + 1) % M;
+      tP[j * 3] = p[0] + (rnd() - 0.5) * spr; tP[j * 3 + 1] = p[1] + (rnd() - 0.5) * spr; tP[j * 3 + 2] = p[2] + (rnd() - 0.5) * spr;
+      tV[j * 3] = (rnd() - 0.5) * 0.4; tV[j * 3 + 1] = (rnd() - 0.5) * 0.4 + 0.08; tV[j * 3 + 2] = (rnd() - 0.5) * 0.4;
+      tB[j] = el;
+    }
+    dirty = true;
+  }
+
+  // la canción: el reproductor está grande al inicio y pasa a una esquina al abrir el regalo
+  let docked = false;
+  function placeYT() {
+    let r;
+    if (docked) { const w = innerWidth >= 700 ? 224 : 160; r = { left: 12, top: 12, width: w, height: Math.round(w * 9 / 16) }; }
+    else r = ph.getBoundingClientRect();
+    yt.style.left = r.left + 'px'; yt.style.top = r.top + 'px'; yt.style.width = r.width + 'px'; yt.style.height = r.height + 'px';
+  }
+  addEventListener('resize', placeYT);
+  placeYT();
+
+  // inicio, repetición y bucle de dibujo
+  let started = false, t0 = 0, last = performance.now(), noteOn = false;
+  let bfF = [1, 0, 0], bfU = [0, 1, 0];
+  const LF = nrm(cross(LANDA, [0, 1, 0]));
+  function openGift() {
+    if (started) return;
+    started = true; t0 = performance.now();
+    intro.classList.add('gone');
+    setTimeout(() => { intro.hidden = true; }, 1300);
+    docked = true; placeYT();
+  }
+  openB.addEventListener('click', () => { openGift(); try { cv.focus({ preventScroll: true }); } catch (_) {} });
+  // si tocó play dentro del reproductor, el regalo se abre solo
+  addEventListener('blur', () => setTimeout(() => { if (document.activeElement === ytf && !openB.disabled) setTimeout(openGift, 700); }, 0));
+  again.addEventListener('click', () => {
+    t0 = performance.now(); noteOn = false; note.classList.remove('on');
+    tB.fill(-100); dirty = true;
+    zoom = 1; pitch = 0; yaw = 0;
+  });
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    const el = started ? (now - t0) / 1000 : 0, clock = (now / 1000) % 1000;
+
+    const k = kf(el), tY = Math.tan(FOV * PI / 360);
+    const base = Math.max(3.0 / tY, 1.95 / (tY * asp)) * (off ? 1.05 : 1);
+    if (AMB) sw += dt * 0.18 * ss(2.5, 5, (now - userT) / 1000);
+    const dist = base * k[1] * zoom, ev = cl(k[3] * PI / 180 + pitch, -0.25, 0.8), A = 0.55 * Math.sin(sw) + yaw;
+    const eye = [dist * Math.cos(ev) * Math.sin(A), k[2] + dist * Math.sin(ev), dist * Math.cos(ev) * Math.cos(A)];
+    const V = lookAt(eye, [0, k[2], 0], [0, 1, 0]), P = persp(FOV * PI / 180, asp, 0.05, 100, off);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, useFbo ? fbo : null);
+    if (useFbo) gl.viewport(0, 0, hw, hh); else gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+
+    gl.useProgram(bq.pr.p);
+    set(bq, 'uV', 'm', V); set(bq, 'uP', 'm', P); set(bq, 'uTime', 'f', el); set(bq, 'uClock', 'f', clock); set(bq, 'uScale', 'f', uScale * (useFbo ? 1.3 : 1)); set(bq, 'uMotion', 'f', AMB);
+    draw(bq);
+
+    if (started) {
+      const p = path(el);
+      let tf = LF, tu = LANDA, rate = 3;
+      if (el < TL - 0.3) { tf = nrm(sub(path(el + 0.12), p)); tu = [0, 1, 0]; rate = 6; }
+      const kk = 1 - Math.exp(-dt * rate);
+      bfF = nrm(mix(bfF, tf, kk)); bfU = nrm(mix(bfU, tu, kk));
+      const x = nrm(cross(bfU, bfF)), y = cross(bfF, x);
+      const Mo = new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, bfF[0], bfF[1], bfF[2], 0, p[0], p[1], p[2], 1]);
+      const fly = 0.55 + 0.8 * Math.sin(el * 24), rest = 0.3 + 0.5 * (0.5 - 0.5 * Math.cos((el - TL) * 1.7));
+      gl.useProgram(bf.pr.p);
+      set(bf, 'uMV', 'm', mmul(V, Mo)); set(bf, 'uP', 'm', P); set(bf, 'uScale', 'f', uScale * (useFbo ? 1.25 : 1));
+      set(bf, 'uF', 'f', fly + (rest - fly) * ss(TL - 0.5, TL + 0.3, el));
+      draw(bf);
+      acc += dt * (el < TL ? 380 : 8 * AMB); const n = Math.floor(acc); acc -= n; if (n) spawn(p, n, el < TL ? 0.06 : 0.35, el);
+      if (!noteOn && el > 13.2) { noteOn = true; note.classList.add('on'); }
+    }
+
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE); gl.depthMask(false);
+    gl.useProgram(dust.pr.p);
+    set(dust, 'uV', 'm', V); set(dust, 'uP', 'm', P); set(dust, 'uClock', 'f', clock); set(dust, 'uScale', 'f', uScale); set(dust, 'uMotion', 'f', AMB);
+    draw(dust);
+    if (dirty) upload();
+    gl.useProgram(trail.pr.p);
+    set(trail, 'uV', 'm', V); set(trail, 'uP', 'm', P); set(trail, 'uTime', 'f', el); set(trail, 'uScale', 'f', uScale);
+    draw(trail);
+    gl.depthMask(true);
+
+    if (useFbo) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      gl.useProgram(post.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(post.u.uT, 0); gl.uniform2f(post.u.uR, lw, lh); gl.uniform1f(post.u.uK, uK);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disableVertexAttribArray(0);
+    }
+  }
+  requestAnimationFrame(tick);
+  openB.disabled = false;
+  openB.textContent = 'Ábrelo';
+}
+
+try { start(); }
+catch (err) { console.error(err); openB.textContent = 'Este navegador no puede mostrar el ramo en 3D'; }
+}
+</script>
+</body>
+</html>
