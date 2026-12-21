@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Un ramo para ti</title>
-<meta name="claude:search" content="Una tarjeta animada en 3D: una mariposa monarca naranja y negra vuela dejando una estela de brillos y con ella aparece, punto a punto, un ramo de lirio rosado, capullos de lirio, claveles lila, crisantemos y rosas blancas y flor de nube, envuelto en papel kraft. Se abre al darle play a una canción en un reproductor de YouTube; la mariposa se posa en el ramo y aparece una dedicatoria. El ramo se puede girar y acercar. Se ve pixelado, como punto de cruz o un videojuego. Regalo digital, ramo de flores virtual, tarjeta romántica.">
+<meta name="claude:search" content="Una tarjeta animada en 3D: una mariposa monarca naranja y negra vuela dejando una estela de brillos y con ella aparece, punto a punto, un ramo de lirio rosado, capullos de lirio, claveles lila, crisantemos y rosas blancas y flor de nube, envuelto en papel kraft. Se abre al darle play a una canción en un reproductor de Spotify; la mariposa se posa en el ramo y aparece una dedicatoria. El ramo se puede girar y acercar. Se ve pixelado, como punto de cruz o un videojuego. Regalo digital, ramo de flores virtual, tarjeta romántica.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Quicksand:wght@500;600&display=swap">
@@ -31,8 +31,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #note p{max-width:32ch;margin:8px auto 16px;font-size:17px}
 #again{background:transparent;color:var(--pink);border:1.5px solid rgba(255,211,222,.55)}
 #note.on #again{pointer-events:auto}
-#ph{width:min(340px,86vw);aspect-ratio:16/9}
-#yt{position:fixed;z-index:3;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.45);transition:top 1s,left 1s,width 1s,height 1s}
+#ph{width:min(340px,86vw);height:152px}
+#yt{position:fixed;z-index:3;border-radius:12px;overflow:hidden;background:transparent;box-shadow:0 10px 40px rgba(0,0,0,.45);transition:top 1s,left 1s,width 1s,height 1s}
 #yt iframe{width:100%;height:100%;border:0;display:block}
 #ytl{color:var(--soft);font-size:14px}
 #note #hint{margin:12px auto 0;font-size:14px;color:rgba(253,232,238,.72)}
@@ -59,10 +59,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <p>Sube el volumen, dale play a la canción y luego toca «Ábrelo».</p>
   <div id="ph" aria-hidden="true"></div>
   <button id="open" type="button" disabled>Preparando…</button>
-  <a id="ytl" href="https://www.youtube.com/watch?v=naUqWQ-of6o" target="_blank" rel="noopener">¿No suena? Escúchala en YouTube</a>
+  <a id="ytl" href="https://open.spotify.com/track/7nm6DlSzzJTH1rk2e6EgJz" target="_blank" rel="noopener">¿Se corta? Escúchala completa en Spotify</a>
 </section>
 
-<div id="yt"><iframe id="ytf" title="Lovesong, de Adele" src="https://www.youtube.com/embed/naUqWQ-of6o?playsinline=1&amp;rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+<div id="yt"><iframe id="ytf" title="Lovesong, de Adele" src="https://open.spotify.com/embed/track/7nm6DlSzzJTH1rk2e6EgJz?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
 
 <script>
 {
@@ -667,7 +667,7 @@ function start() {
   let docked = false;
   function placeYT() {
     let r;
-    if (docked) { const w = innerWidth >= 700 ? 224 : 160; r = { left: 12, top: 12, width: w, height: Math.round(w * 9 / 16) }; }
+    if (docked) r = { left: 12, top: 12, width: Math.min(innerWidth >= 700 ? 320 : 230, innerWidth - 24), height: 80 };
     else r = ph.getBoundingClientRect();
     yt.style.left = r.left + 'px'; yt.style.top = r.top + 'px'; yt.style.width = r.width + 'px'; yt.style.height = r.height + 'px';
   }
